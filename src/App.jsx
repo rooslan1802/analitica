@@ -1167,7 +1167,7 @@ function App() {
   };
 
   useEffect(() => {
-    loadSummary();
+    loadSummary(true);
   }, []);
 
   useEffect(() => {
