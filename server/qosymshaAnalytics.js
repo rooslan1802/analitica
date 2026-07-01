@@ -43,7 +43,7 @@ function serializeCookieJar(jar) {
   return Array.from(jar.entries()).map(([key, value]) => `${key}=${value}`).join('; ');
 }
 
-async function request(jar, path, options = {}, timeoutMs = 45000) {
+async function request(jar, path, options = {}, timeoutMs = 25000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -116,7 +116,13 @@ async function login(source) {
   });
 
   const location = response.headers.get('location') || '';
-  if (response.status !== 302 || !location.includes('/ru')) {
+  const payload = response.headers.get('content-type')?.includes('application/json')
+    ? await readJson(response)
+    : null;
+  if (response.status !== 302 && !payload?.success) {
+    throw new Error(`Qosymsha login failed: ${source.name}`);
+  }
+  if (response.status === 302 && !location.includes('/ru')) {
     throw new Error(`Qosymsha login failed: ${source.name}`);
   }
 
@@ -156,7 +162,7 @@ async function fetchRows(jar, timesheetId) {
 
 async function fetchPupilForm(jar, pupilId) {
   if (!pupilId) return {};
-  const response = await postForm(jar, '/ru/Pupil/GetForm', { id: String(pupilId) }, {}, 30000);
+  const response = await postForm(jar, '/ru/Pupil/GetForm', { id: String(pupilId) }, {}, 10_000);
   if (!response.ok) return {};
   const data = await readJson(response);
   return data?.result || {};
@@ -365,8 +371,8 @@ async function countSource(source) {
     ]);
 
     const visibleRows = rows.filter((row) => row?.ParentReviewShow && Number(row?.ParentReviewState) >= 0);
-    const enriched = await mapWithConcurrency(visibleRows, 4, async (row) => {
-      const form = await fetchPupilForm(jar, row.PupilId);
+    const enriched = await mapWithConcurrency(visibleRows, 10, async (row) => {
+      const form = await fetchPupilForm(jar, row.PupilId).catch(() => ({}));
       const groupName = normalizeGroupName(form?.GroupNameRu, groupsById.get(Number(row.GroupId)));
       const child = {
         id: `${source.id}-${timesheet.Id}-${row.PupilId}`,

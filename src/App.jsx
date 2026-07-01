@@ -1128,30 +1128,42 @@ function App() {
 
   const loadSummary = async (force = false) => {
     setIsLoading(true);
-    setWaitLeft(force ? 12 : 9);
-    try {
-      const params = new URLSearchParams({ _: String(Date.now()) });
-      if (force) params.set('refresh', '1');
-      const response = await fetch(`/api/summary?${params.toString()}`, {
-        cache: 'no-store',
-        headers: {
-          'cache-control': 'no-cache',
-          pragma: 'no-cache'
+    setWaitLeft(force ? 8 : 5);
+    const sources = ['damubala', 'artsport', 'qosymsha'];
+    const errors = [];
+
+    const loadSource = async (source) => {
+      try {
+        const params = new URLSearchParams({ _: String(Date.now()), source });
+        if (force) params.set('refresh', '1');
+        const response = await fetch(`/api/summary?${params.toString()}`, {
+          cache: 'no-store',
+          headers: {
+            'cache-control': 'no-cache',
+            pragma: 'no-cache'
+          }
+        });
+        if (!response.ok) throw new Error('api');
+        const payload = await response.json();
+        if (payload?.cities?.length) {
+          setCities((currentCities) => mergeCities(currentCities, payload.cities.map((city) => ({ ...city, updatedAt: payload.updatedAt }))));
+          setUpdatedAt(payload.updatedAt || 'только что');
+          setDataLabel(payload.errors?.length ? 'часть данных' : 'live данные');
         }
-      });
-      if (!response.ok) throw new Error('api');
-      const payload = await response.json();
-      if (payload?.cities?.length) {
-        setCities(mergeCities(platformCities, payload.cities.map((city) => ({ ...city, updatedAt: payload.updatedAt }))));
-        setUpdatedAt(payload.updatedAt || 'только что');
-        setDataLabel(payload.errors?.length ? 'часть данных' : 'live данные');
+        if (payload?.errors?.length) errors.push(...payload.errors);
+      } catch {
+        errors.push(`Ошибка ${source}`);
       }
-    } catch {
-      setDataLabel('демо-данные');
-    } finally {
-      setIsLoading(false);
-      setWaitLeft(0);
+    };
+
+    await Promise.allSettled(sources.map((source) => loadSource(source)));
+    if (errors.length) {
+      setDataLabel('часть данных');
+    } else {
+      setDataLabel('live данные');
     }
+    setIsLoading(false);
+    setWaitLeft(0);
   };
 
   useEffect(() => {
