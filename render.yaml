@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: analitica
+    runtime: node
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/summary?source=qosymsha
+    envVars:
+      - key: NODE_VERSION
+        value: 20
