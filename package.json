@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "sync:qosymsha": "node --env-file=.env.local --env-file-if-exists=.env.qosymsha.local scripts/sync-qosymsha.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "@vitejs/plugin-react": "^4.3.4",
     "framer-motion": "^12.7.4",
     "lucide-react": "^0.468.0",
