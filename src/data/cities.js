@@ -42,16 +42,6 @@ export const platformCities = [
     ]
   },
   {
-    id: 'turkestan',
-    name: 'Туркестан',
-    platform: 'Damubala',
-    region: 'Туркестан',
-    status: 'active',
-    signed: 0,
-    unsigned: 0,
-    totalSheets: 0
-  },
-  {
     id: 'astana',
     name: 'Астана',
     platform: 'Qosymsha',

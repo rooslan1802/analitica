@@ -106,14 +106,6 @@ function getAccounts() {
         { id: 'petropavlovsk', name: 'Петропавловск', region: 'СКО' },
         { id: 'rudny', name: 'Рудный', region: 'Костанайская область' }
       ]
-    },
-    {
-      id: 'turkestan',
-      iin: requiredEnv('DAMUBALA_TURKESTAN_IIN'),
-      bin: requiredEnv('DAMUBALA_TURKESTAN_BIN'),
-      password1: requiredEnv('DAMUBALA_TURKESTAN_PASSWORD'),
-      password2: requiredEnv('DAMUBALA_TURKESTAN_PASSWORD_ALT'),
-      cities: [{ id: 'turkestan', name: 'Туркестан', region: 'Туркестан' }]
     }
   ];
 }
@@ -668,7 +660,6 @@ function pickActCityLabel(act, account) {
   const text = normalize(citySource || collectStrings(act).join(' '));
   if (text.includes('рудн') || text.includes('костанай')) return 'Рудный';
   if (/(^|\\s)ско($|\\s)/.test(text) || text.includes('северо-казахстан')) return 'СКО';
-  if (text.includes('туркестан')) return 'Туркестан';
   if (account.cities.length === 1) return account.cities[0].region || account.cities[0].name;
   return '';
 }
