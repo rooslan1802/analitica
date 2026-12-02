@@ -1,6 +1,6 @@
 import { getArtsportSummary } from './artsportAnalytics.js';
 import { getDamubalaSummary } from './damubalaAnalytics.js';
-import { getQosymshaSnapshot } from './qosymshaSnapshot.js';
+import { getQosymshaSummary } from './qosymshaAnalytics.js';
 
 const SUMMARY_TTL_MS = 90_000;
 const cache = new Map();
@@ -8,7 +8,7 @@ const cache = new Map();
 const providers = {
   damubala: getDamubalaSummary,
   artsport: getArtsportSummary,
-  qosymsha: getQosymshaSnapshot
+  qosymsha: getQosymshaSummary
 };
 
 function nowLabel() {
