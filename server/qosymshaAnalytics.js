@@ -100,7 +100,9 @@ async function login(source) {
     { referer: `${BASE_URL}/ru/Auth/Login` }
   );
   const init = await readJson(initResponse);
-  if (!init?.success) throw new Error(`Qosymsha Init не прошел: ${source.name}`);
+  if (!init?.success) {
+    throw new Error(`Qosymsha Init не прошел (${initResponse.status}): ${source.name}`);
+  }
 
   const response = await request(jar, '/ru/Auth/Login', {
     method: 'POST',
