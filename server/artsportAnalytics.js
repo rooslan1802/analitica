@@ -111,8 +111,8 @@ function findSelectOptions(html, selectId) {
   return parseOptions(select);
 }
 
-function getLatestPeriod(html) {
-  return findSelectOptions(html, 'period_tab').find((option) => option.value && option.value !== '0') || null;
+function getPeriods(html) {
+  return findSelectOptions(html, 'period_tab').filter((option) => option.value && option.value !== '0');
 }
 
 const monthMap = {
@@ -247,7 +247,8 @@ async function fetchSourceMeta(jar, source) {
   const html = await response.text();
   const token = getCsrfToken(html);
   const company = findSelectOptions(html, 'company_id_tab').find((option) => option.value !== '0');
-  const period = getLatestPeriod(html);
+  const periods = getPeriods(html);
+  const period = periods[0] || null;
   if (!token || !company?.value || !period?.value) {
     throw new Error(`ArtSport sheet filters not found: ${source.name}`);
   }
@@ -277,7 +278,12 @@ async function fetchSourceMeta(jar, source) {
     circle: cleanOrderText(order.label),
     period: period.value,
     periodLabel: formatPeriodLabel(period.label),
-    periodKey: normalizePeriod(period.label)
+    periodKey: normalizePeriod(period.label),
+    periods: periods.map((item) => ({
+      value: item.value,
+      label: formatPeriodLabel(item.label),
+      key: normalizePeriod(item.label)
+    }))
   };
 }
 
@@ -337,11 +343,11 @@ async function fetchTicketPhones(jar) {
   return phones;
 }
 
-async function fetchApprovalRows(jar, source, meta) {
+async function fetchApprovalRows(jar, source) {
   const response = await request(jar, APPROVALS_URL);
   const html = await response.text();
   return parseTableRows(html)
-    .filter((row) => row.length >= 7 && row[1] === source.orderId && normalizePeriod(row[2]) === meta.periodKey)
+    .filter((row) => row.length >= 7 && row[1] === source.orderId)
     .map((row) => {
       const status = splitStatus(row[6]);
       return {
@@ -351,6 +357,7 @@ async function fetchApprovalRows(jar, source, meta) {
         type: 'sheet',
         orderId: row[1],
         period: row[2],
+        periodKey: normalizePeriod(row[2]),
         sheetType: row[3],
         circle: row[4],
         certificate: row[5],
@@ -380,6 +387,7 @@ async function fetchActRows(jar, source, approvalRows) {
         sheetId: row[2],
         sheetType: row[3],
         period: row[4],
+        periodKey: normalizePeriod(row[4]),
         circle: row[5],
         amount: row[6],
         statusId: status.id,
@@ -444,10 +452,50 @@ function createApproval(sourceResults) {
 async function countSource(source) {
   const jar = await login(source);
   const meta = await fetchSourceMeta(jar, source);
-  const rows = await fetchSheetRows(jar, source, meta);
   const phonesByVoucher = await fetchTicketPhones(jar);
-  const sheetApprovals = await fetchApprovalRows(jar, source, meta);
-  const actApprovals = await fetchActRows(jar, source, sheetApprovals);
+  const allSheetApprovals = await fetchApprovalRows(jar, source);
+  const allActApprovals = await fetchActRows(jar, source, allSheetApprovals);
+  let activePeriod = meta.periods[0];
+  let rows = [];
+  let sheetApprovals = [];
+  let actApprovals = [];
+  const periodSnapshots = [];
+
+  for (let index = 0; index < meta.periods.length; index += 1) {
+    const period = meta.periods[index];
+    const periodMeta = { ...meta, period: period.value };
+    const periodSheets = allSheetApprovals.filter((item) => item.periodKey === period.key);
+    const periodActs = allActApprovals.filter((item) => item.periodKey === period.key);
+    const periodRows = await fetchSheetRows(jar, source, periodMeta);
+    const hasActivity = periodRows.length > 0 || periodSheets.length > 0 || periodActs.length > 0;
+    const isComplete = periodSheets.some((item) => item.statusId === 'approved')
+      && periodActs.length > 0
+      && periodActs.every((item) => item.statusId === 'approved');
+    const snapshot = { period, rows: periodRows, sheetApprovals: periodSheets, actApprovals: periodActs };
+    periodSnapshots.push(snapshot);
+
+    if (index === 0) {
+      rows = periodRows;
+      sheetApprovals = periodSheets;
+      actApprovals = periodActs;
+    }
+
+    if (hasActivity) {
+      const activeSnapshot = isComplete && index > 0 ? periodSnapshots[index - 1] : snapshot;
+      activePeriod = activeSnapshot.period;
+      rows = activeSnapshot.rows;
+      sheetApprovals = activeSnapshot.sheetApprovals;
+      actApprovals = activeSnapshot.actApprovals;
+      break;
+    }
+  }
+
+  const activeMeta = {
+    ...meta,
+    period: activePeriod.value,
+    periodLabel: activePeriod.label,
+    periodKey: activePeriod.key
+  };
   for (const row of rows) {
     row.phone = phonesByVoucher.get(row.voucher) || '';
   }
@@ -461,8 +509,8 @@ async function countSource(source) {
     signedChildren,
     unsignedChildren,
     orderId: source.orderId,
-    periodLabel: meta.periodLabel,
-    periodKey: meta.periodKey,
+    periodLabel: activeMeta.periodLabel,
+    periodKey: activeMeta.periodKey,
     sheetApprovals,
     actApprovals
   };
